@@ -142,8 +142,14 @@ def cmd_publish():
 
     state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
 
-    ig_user_id = os.environ["IG_USER_ID"].strip()
-    ig_token = os.environ["IG_ACCESS_TOKEN"].strip()
+    ig_user_id = os.environ.get("IG_USER_ID", "").strip().strip('"').strip("'")
+    ig_token = os.environ.get("IG_ACCESS_TOKEN", "").strip().strip('"').strip("'")
+    if not ig_user_id or not ig_token:
+        raise RuntimeError("Missing IG_USER_ID or IG_ACCESS_TOKEN secret in GitHub Actions!")
+    # Auto-select Graph host: IGA... tokens use graph.instagram.com, EAA... tokens use graph.facebook.com
+    graph_host = "graph.facebook.com" if ig_token.startswith("EA") else "graph.instagram.com"
+    print(f"Token prefix={ig_token[:4]}..., len={len(ig_token)}, host={graph_host}")
+
     gh_repo = os.environ["GITHUB_REPOSITORY"].strip()
     gh_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     print(f"Using pushed commit SHA: {gh_sha}")
@@ -156,7 +162,7 @@ def cmd_publish():
     wait_for_public_url(slide2_url)
     print("Both slide URLs are live (HTTP 200).")
 
-    base_url = f"https://graph.instagram.com/{API_VERSION}"
+    base_url = f"https://{graph_host}/{API_VERSION}"
 
     # Step 1: Create 2 child image containers
     child_ids = []
