@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -96,6 +97,7 @@ def cmd_prepare():
         "ratio": ratio,
         "caption": caption,
         "remaining_after": len(images) - 1,
+        "prepared_at": int(time.time()),
     }
     STATE_FILE.write_text(json.dumps(state, indent=2), encoding="utf-8")
     print(f"PREPARED: {target.name} ({ratio}) -> {slide1.name}, {slide2.name}")
@@ -143,7 +145,8 @@ def cmd_publish():
     ig_user_id = os.environ["IG_USER_ID"].strip()
     ig_token = os.environ["IG_ACCESS_TOKEN"].strip()
     gh_repo = os.environ["GITHUB_REPOSITORY"].strip()
-    gh_sha = os.environ["GITHUB_SHA"].strip()
+    gh_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    print(f"Using pushed commit SHA: {gh_sha}")
 
     slide1_url = f"https://raw.githubusercontent.com/{gh_repo}/{gh_sha}/{state['slide1']}"
     slide2_url = f"https://raw.githubusercontent.com/{gh_repo}/{gh_sha}/{state['slide2']}"
