@@ -3,7 +3,7 @@ name: Auto Post to @futurity_ai (3x Daily)
 on:
   schedule:
     # 09:00, 14:00, 19:00 UTC = 12:00, 17:00, 22:00 Turkiye (UTC+3)
-    - cron: '0 9,14,19 * * *'
+    - cron: '17 9,14,19 * * *'
   workflow_dispatch:
 
 permissions:
