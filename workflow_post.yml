@@ -1,0 +1,62 @@
+name: Auto Post to @futurity_ai (3x Daily)
+
+on:
+  schedule:
+    # 09:00, 14:00, 19:00 UTC = 12:00, 17:00, 22:00 Turkiye (UTC+3)
+    - cron: '0 9,14,19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install fonts and Python dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-liberation
+          python3 -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Prepare Bordo & Inci cover + slide 2
+        id: prep
+        run: |
+          OUT=$(python3 publish.py --prepare)
+          echo "$OUT"
+          if [[ "$OUT" == *"NO_IMAGES_IN_INBOX"* ]]; then
+            echo "has_post=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_post=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit generated slides for public HTTPS URL
+        if: steps.prep.outputs.has_post == 'true'
+        id: commit_slides
+        run: |
+          git config user.name "futurity-bot"
+          git config user.email "bot@futurity.ai"
+          git add published/ .pending_post.json
+          git commit -m "Prepare slides for @futurity_ai post"
+          git push
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish 2-slide Carousel to Instagram
+        if: steps.prep.outputs.has_post == 'true'
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ steps.commit_slides.outputs.sha }}
+        run: python3 publish.py --publish
+
+      - name: Remove published photo from inbox
+        if: steps.prep.outputs.has_post == 'true'
+        run: |
+          git add -A
+          git diff --cached --quiet || git commit -m "Mark post as published"
+          git push
